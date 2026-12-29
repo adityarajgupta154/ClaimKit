@@ -1,21 +1,37 @@
+<div align="center">
+
 # ClaimKit
 
-**Evidence-to-filing infrastructure for Indian consumer disputes.**
+### Evidence-to-Filing Infrastructure for Consumer Disputes
 
-ClaimKit converts a consumer's scattered proof of a failed online purchase — invoices, UPI receipts, order emails, support chats, and delivery screenshots — into one organised, source-traceable complaint case.
+*Every fact ClaimKit states can be traced back to the document it came from.*
 
-> **Core thesis:** Every fact ClaimKit states can be traced back to the document it came from.
+[![Gemma 4](https://img.shields.io/badge/Google_DeepMind-Gemma_4-4285F4?style=for-the-badge&logo=google&logoColor=white)](https://ai.google.dev/)
+[![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
+[![Vite](https://img.shields.io/badge/Vite-8-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vite.dev/)
+[![Express](https://img.shields.io/badge/Express-5-000000?style=for-the-badge&logo=express&logoColor=white)](https://expressjs.com/)
+[![Node.js](https://img.shields.io/badge/Node.js-ESM-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
+
+[Architecture](#system-architecture) · [Workflow](#end-to-end-case-workflow) · [Components](#ui-components--modules) · [Invariants](#seven-non-negotiable-invariants) · [Quick Start](#quick-start)
+
+</div>
 
 ---
 
-## Why ClaimKit
+> [!IMPORTANT]
+> **What ClaimKit is not:** ClaimKit is not a chatbot that invents complaints or legal advice. It operates on the critical step *before* drafting — reading scattered evidence images with Gemma 4, linking every fact to its source file, ordering events deterministically, and surfacing cross-document contradictions for the user to resolve.
 
-When an online order goes wrong, evidence lives across multiple apps. Before a consumer can file on NCH or e-Jagriti, they must gather, verify, order, and cross-check everything manually. ClaimKit operates on the step *before* drafting:
+---
 
-- **Source-linked extraction:** Every extracted fact carries mandatory `sourceDocId` and `sourceFile` provenance. Facts without provenance are dropped.
-- **Human-in-the-loop confirmation:** Unseen values return `null` (never guessed). Uncertain readings go to `low_confidence_fields` and must be confirmed or corrected by the user before entering the timeline or draft.
-- **Deterministic conflict detection:** Contradictions across documents (such as conflicting delivery dates) are detected in plain JavaScript — never by an LLM — and surfaced side by side for the user to resolve.
-- **Hard-coded statutory deadlines:** Acknowledgement, redressal, NCH, and 2-year limitation dates are computed deterministically from verified Consumer Protection rules.
+## The Problem vs. ClaimKit
+
+| Scattered Evidence Problem | How ClaimKit Solves It |
+| :--- | :--- |
+| Invoices, UPI receipts, emails, and support chats live across separate apps | **Single 8-step workspace** brings all proof images into one in-memory case |
+| AI chatbots hallucinate order IDs, amounts, dates, and fake legal citations | **Mandatory provenance** (`sourceDocId` + `sourceFile`) & zero model-generated law |
+| Uncertain OCR readings silently corrupt complaint letters | **Low-confidence holding** lets users edit and confirm values before use |
+| Conflicting delivery dates across emails & chats go unnoticed | **Deterministic JS conflict detector** puts both sources side by side for user choice |
+| Consumers miss statutory grievance & limitation deadlines | **Hard-coded statutory calculator** (`Rule 4(5)`, NCH, Consumer Protection Act) |
 
 ---
 
@@ -23,157 +39,183 @@ When an online order goes wrong, evidence lives across multiple apps. Before a c
 
 ```mermaid
 flowchart LR
-    U["Browser (React + Vite)"] -->|"Multipart PNG/JPEG/WebP + JSON"| API["Express API Server (:5000)"]
-    API -->|"In-Memory Session Store"| MEM[("Cases & Image Buffers")]
+    subgraph Client ["Frontend (React 19 + Vite 8)"]
+        UI["8-Step Workspace\n& Landing Pages"]
+        PDF["Client Canvas\nPDF Exporter (pack.js)"]
+    end
 
-    API -->|"extractDocument(file)"| SW{"CLAIMKIT_MODE"}
-    SW -->|"live"| GEM["Google Gemini API\n(gemma-4-26b-a4b-it / gemma-4-31b-it)"]
-    SW -->|"mock (900ms)"| FIX["Fixture & SHA-256\nScreenshot Set"]
+    subgraph Server ["Backend (Node + Express 5)"]
+        API["REST API\n(:5000)"]
+        MEM[("In-Memory\nCase & Image Store")]
+        SW{"extractDocument()\nCLAIMKIT_MODE"}
+        DET["Deterministic JS Engine\nConflicts · Timeline · Narrative · Email"]
+    end
 
-    API --> DET["Deterministic JS Engine"]
-    DET --> CONF["Conflict Detection"]
-    DET --> TIME["Timeline & Synopsis"]
-    DET --> COMP["Evidence Completeness"]
-    DET --> DRAFT["Draft Email + Redaction"]
+    subgraph Models ["Multimodal Extraction"]
+        GEM["Google Gemini API\ngemma-4-26b-a4b-it / gemma-4-31b-it"]
+        MOCK["Demo Fixtures &\nSHA-256 Screenshot Set"]
+    end
 
-    U -->|"Client-side Canvas PDF"| PDF["Indexed Case Pack (PDF)"]
+    UI -->|"PNG / JPEG / WebP + JSON"| API
+    API <--> MEM
+    API --> SW
+    SW -->|"live"| GEM
+    SW -->|"mock (900ms)"| MOCK
+    API --> DET
+    UI --> PDF
 ```
 
 ---
 
-## End-to-End Case Flow
+## End-to-End Case Workflow
 
 ```mermaid
 flowchart TD
-    S1["01 · Create a Case\nCompany / Platform & Issue Type"] --> S2["02 · Upload Evidence\nPNG, JPEG or WebP (max 20 MB)"]
+    S1["01 · Create a Case\nCompany / Platform & Issue Type"] --> S2["02 · Upload Evidence\nPNG, JPEG or WebP (max 20 MB/file)"]
     S2 --> S3["03 · Extract Facts\nSequential Gemma 4 Reading + JSON Retry"]
     S3 --> Q1{"Low-Confidence\nFields?"}
-    Q1 -->|"Yes"| C1["User Edits & Confirms Value"]
+    Q1 -->|"Yes"| C1["Inline Edit & Confirm\n(POST /api/confirm)"]
     Q1 -->|"No"| S4
     C1 --> S4["04 · Evidence Timeline\nDate-Sorted Events + Unverified Assertions"]
-    S4 --> Q2{"Cross-Document\nConflicts?"}
-    Q2 -->|"Yes"| C2["Conflict Card: User Picks Correct Source"]
+    S4 --> Q2{"Cross-Document\nConflict?"}
+    Q2 -->|"Yes"| C2["Conflict Card\nUser Picks Authoritative Source"]
     Q2 -->|"No"| S5
-    C2 --> S5["05 · Check & Verify\nCompleteness Count + Statutory Deadlines"]
-    S5 --> S6["06 · Grievance Contact\nHand-Verified Officers + Official Source URL"]
+    C2 --> S5["05 · Check & Verify\nPlain-Count Coverage + Statutory Deadlines"]
+    S5 --> S6["06 · Grievance Contact\nHand-Verified Officers + Official URL"]
     S6 --> S7["07 · Generate Complaint\nGrounded Draft + PII Redaction + mailto:"]
-    S7 --> S8["08 · Download Case Pack\nA4 PDF with Annexures A, B, C..."]
+    S7 --> S8["08 · Download Case Pack\nIndexed A4 PDF with Annexures A, B, C..."]
 ```
 
 ---
 
-## Extraction & Retry Sequence
+## Extraction & Resilience Pipeline
 
 ```mermaid
 sequenceDiagram
-    participant C as React Client
+    autonumber
+    participant U as React Client
     participant S as Express Server
     participant G as Gemma 4 (Gemini API)
 
-    C->>S: POST /api/upload (images)
-    S-->>C: EvidenceDocument[] (status: "pending")
+    U->>S: POST /api/upload (multipart images)
+    S-->>U: EvidenceDocument[] (status: "pending")
 
-    loop Sequential per document
-        C->>S: POST /api/extract/:docId
-        S->>G: generateContent(image + Prompt A)
-        alt 429 / 503 High Demand
+    loop Sequential queue per document
+        U->>S: POST /api/extract/:docId
+        S->>G: generateContent(image + Prompt A, 30s timeout)
+        alt Transient 429 / 503 High Demand
             G-->>S: 503 UNAVAILABLE
-            S->>G: Retry primary / alternate Gemma 4 model
+            S->>G: Backoff + retry / alternate Gemma 4 model
         end
         G-->>S: Raw model output
-        S->>S: parseModelJson (strip markdown fences)
+        S->>S: parseModelJson (strip Markdown fences)
         opt Malformed JSON (1 retry)
             S->>G: Retry with JSON correction prompt
         end
-        S-->>C: EvidenceDocument (extracted or failed)
+        S-->>U: EvidenceDocument (extracted or failed)
     end
 ```
 
 ---
 
+## UI Components & Modules
+
+| Module | Responsibility |
+| :--- | :--- |
+| [`Pages.jsx`](client/src/Pages.jsx) | Landing page, `How it works` guide, and Terms / Privacy pages |
+| [`Workspace.jsx`](client/src/Workspace.jsx) | Guided 8-step case workflow (`01` to `08`), verified grievance contacts, and case state |
+| [`Evidence.jsx`](client/src/Evidence.jsx) | Drag-and-drop image uploader, sequential extraction queue, retry & delete controls |
+| [`Facts.jsx`](client/src/Facts.jsx) | Click-to-source fact chips and inline editable confirmation for low-confidence fields |
+| [`Timeline.jsx`](client/src/Timeline.jsx) | Chronological event rail, user-asserted unverified events, and Synopsis view |
+| [`ConflictCard.jsx`](client/src/ConflictCard.jsx) | Side-by-side disagreement card where the user selects the authoritative document |
+| [`Completeness.jsx`](client/src/Completeness.jsx) | Plain-count evidence coverage strip (no percentages or strength scores) |
+| [`Deadlines.jsx`](client/src/Deadlines.jsx) | Deterministic statutory deadline calculator (48h ack, 1mo redress, 30d NCH, 2yr limit) |
+| [`EmailDraft.jsx`](client/src/EmailDraft.jsx) | Editable complaint letter with auto statutory deadlines, copy, and `mailto:` trigger |
+| [`pack.js`](client/src/pack.js) | Client-side A4 PDF generator bundling letter, timeline, annexure index, and images |
+
+---
+
 ## Seven Non-Negotiable Invariants
 
-| Rule | Guarantee |
-| :--- | :--- |
-| **R1 — Gemma only** | Calls only `gemma-4-26b-a4b-it` or `gemma-4-31b-it` via `@google/genai` on the server. No non-Gemma fallback. |
-| **R2 — Never generate law** | Statutory timelines and rules are hard-coded from verified sources. Models never produce statutes, sections, or citations. |
-| **R3 — Never guess** | Unseen fields return `null`; uncertain fields go into `low_confidence_fields` and require user confirmation. |
-| **R4 — Deterministic arithmetic & ordering** | Timeline sorting, conflict detection, deadlines, limitation dates, annexure letters, and PDF pagination run in plain JavaScript. |
-| **R5 — User controls sending** | Generates editable drafts and `mailto:` links + downloadable PDFs. Never sends emails or submits to portals automatically. |
-| **R6 — No legal advice or outcome prediction** | Completeness is reported as plain counts (`X of 5 document types`) — never as a percentage, grade, or strength score. |
-| **R7 — Never generate contacts** | Grievance officer contacts come strictly from hand-verified records with official source URLs. |
+| # | Invariant | Implementation |
+| :---: | :--- | :--- |
+| **R1** | **Gemma models only** | Exclusively `gemma-4-26b-a4b-it` and `gemma-4-31b-it` via `@google/genai` on the server |
+| **R2** | **Never generate law** | Statutory periods and basis strings are hard-coded in [`deadlines.js`](client/src/deadlines.js) |
+| **R3** | **Never guess values** | Missing fields return `null`; uncertain fields require user confirmation |
+| **R4** | **Deterministic code for math & order** | Sorting, conflicts, deadlines, annexures (`A, B, C`), and PDF pagination run in JS |
+| **R5** | **User sends and files** | Produces editable drafts, `mailto:` links, and PDF packs — never auto-sends |
+| **R6** | **No legal advice or scoring** | Reports completeness as counts (`X of 5 document types`) with zero `%` or grades |
+| **R7** | **Never generate contacts** | Uses only hand-verified grievance officer entries with official source URLs |
 
 ---
 
-## Tech Stack
+## API & Project Details
 
-- **Frontend:** React 19, Vite 8, `lucide-react`, plain CSS
-- **Backend:** Node.js, Express 5, `multer`, `cors`, `dotenv`, `@google/genai`
-- **Shared:** Deterministic completeness check (`shared/completeness.js`)
+<details>
+<summary><strong>REST API Endpoints (12 routes)</strong></summary>
 
----
-
-## API Surface
-
-| Method | Endpoint | Purpose |
+| Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `GET` | `/api/health` | Server health and active `CLAIMKIT_MODE` (`live` or `mock`) |
-| `POST` | `/api/upload` | Upload PNG/JPEG/WebP images into memory (`max 20 MB/file`) |
-| `POST` | `/api/extract/:docId` | Run single-document extraction via `extractDocument(file)` |
-| `POST` | `/api/confirm` | Confirm or correct a `low`-confidence extracted fact |
-| `GET` | `/api/case/:caseId` | Return assembled `Case` (`timeline`, `conflicts`, `missingTypes`, `claimAmount`, `deadlines`) |
+| `GET` | `/api/health` | Health check and active mode (`live` / `mock`) |
+| `POST` | `/api/upload` | Upload PNG, JPEG, or WebP images (`max 20 MB/file`) |
+| `POST` | `/api/extract/:docId` | Extract structured facts for one document via `extractDocument` |
+| `POST` | `/api/confirm` | Confirm or edit a `low`-confidence extracted fact |
+| `GET` | `/api/case/:caseId` | Assemble full case (`timeline`, `conflicts`, `missingTypes`, `claimAmount`, `deadlines`) |
 | `POST` | `/api/case/:caseId/conflicts/:id` | Resolve a cross-document conflict |
 | `POST` | `/api/case/:caseId/events` | Add a user-asserted (`verified: false`) timeline event |
-| `POST` | `/api/case/:caseId/deadlines` | Sync complaint & cause-of-action dates for statutory deadlines |
-| `POST` | `/api/narrative/:caseId` | Generate chronological Synopsis & List of Dates |
-| `POST` | `/api/draft-email/:caseId` | Assemble grounded, redacted complaint email draft |
-| `DELETE` | `/api/case/:caseId/documents/:docId` | Remove an uploaded document and recompute case state |
+| `POST` | `/api/case/:caseId/deadlines` | Store complaint & cause-of-action dates on the case |
+| `POST` | `/api/narrative/:caseId` | Build chronological Synopsis & List of Dates |
+| `POST` | `/api/draft-email/:caseId` | Generate grounded, PII-redacted complaint email draft |
+| `DELETE` | `/api/case/:caseId/documents/:docId` | Delete a document and recompute case state |
 | `GET` | `/api/case/:caseId/images/:docId` | Serve original uploaded image for click-to-source preview |
 
----
+</details>
 
-## Project Structure
+<details>
+<summary><strong>Project Structure</strong></summary>
 
 ```text
 ClaimKit/
-├── client/                  # Vite + React frontend
+├── client/                  # React + Vite frontend
 │   ├── src/
-│   │   ├── Pages.jsx        # Home landing page + Terms & Privacy
-│   │   ├── Workspace.jsx    # 8-step case workflow (01–08)
-│   │   ├── Evidence.jsx     # Upload dropzone + sequential extraction queue
-│   │   ├── Facts.jsx        # Extracted facts + editable confirmation
-│   │   ├── Timeline.jsx     # Chronological timeline + unverified event entry
-│   │   ├── ConflictCard.jsx # Side-by-side conflict resolution
-│   │   ├── Completeness.jsx # Plain-count evidence coverage
-│   │   ├── Deadlines.jsx    # Deterministic statutory deadline calculator
-│   │   ├── EmailDraft.jsx   # Editable draft + copy + mailto:
-│   │   └── pack.js          # Client-side A4 PDF case pack generator
+│   │   ├── Pages.jsx        # Landing + Legal views
+│   │   ├── Workspace.jsx    # 8-step case workflow
+│   │   ├── Evidence.jsx     # Upload & sequential extraction
+│   │   ├── Facts.jsx        # Provenance chips & inline confirmation
+│   │   ├── Timeline.jsx     # Sorted events & unverified assertions
+│   │   ├── ConflictCard.jsx # Conflict resolution UI
+│   │   ├── Completeness.jsx # Plain-count evidence checklist
+│   │   ├── Deadlines.jsx    # Statutory deadline calculator
+│   │   ├── EmailDraft.jsx   # Grounded draft & mailto:
+│   │   └── pack.js          # A4 PDF case pack exporter
 │   └── index.html
-├── server/                  # Express API + Gemma 4 integration
-│   ├── index.js             # Routes & in-memory case store
+├── server/                  # Express backend & Gemma 4 client
+│   ├── index.js             # API routes & in-memory store
 │   ├── lib/
-│   │   ├── extract.js       # Mode switch (live Gemma / mock fixtures)
-│   │   ├── document.js      # Prompt A + parseModelJson + retry
-│   │   ├── conflicts.js     # Deterministic cross-document comparison
-│   │   ├── timeline.js      # Chronological sorting
-│   │   ├── narrative.js     # Chronological synopsis generator
-│   │   ├── draft-email.js   # Grounded email + PII redaction
-│   │   └── fixtures.js      # Demo fixtures & screenshot hashes
+│   │   ├── extract.js       # live/mock mode switch & Gemma retries
+│   │   ├── document.js      # Prompt A & JSON fence parser
+│   │   ├── conflicts.js     # Cross-document comparison
+│   │   ├── timeline.js      # Chronological sorter
+│   │   ├── narrative.js     # Synopsis builder
+│   │   ├── draft-email.js   # Draft builder & PII redaction
+│   │   └── fixtures.js      # Demo fixtures & SHA-256 hashes
 │   └── .env.example
 ├── shared/
-│   └── completeness.js      # Expected non-delivery document types
+│   └── completeness.js      # Expected non-delivery document set
+├── docs/adr/                # Architecture Decision Records (ADR-1..6)
 ├── PRD.md                   # Product Requirements Document
-├── DESIGN.md                # Visual & UI/UX specification
-└── docs/adr/                # Architecture Decision Records (ADR-1 to ADR-6)
+└── DESIGN.md                # Design specification
 ```
+
+</details>
 
 ---
 
-## Local Setup
+## Quick Start
 
-### 1. Configure server environment
+### 1. Environment Setup
 
-Copy `server/.env.example` to `server/.env`:
+Create `server/.env` from [`server/.env.example`](server/.env.example):
 
 ```env
 CLAIMKIT_MODE=mock
@@ -182,35 +224,41 @@ GEMMA_MODEL=gemma-4-26b-a4b-it
 PORT=5000
 ```
 
-- Set `CLAIMKIT_MODE=live` and provide `GEMINI_API_KEY` to extract real documents with Gemma 4.
-- Keep `CLAIMKIT_MODE=mock` to run offline with deterministic demo fixtures.
+> [!TIP]
+> Use `CLAIMKIT_MODE=mock` for instant offline demos with built-in fixtures, or switch to `CLAIMKIT_MODE=live` with your `GEMINI_API_KEY` for real multimodal Gemma 4 extraction.
 
-### 2. Install dependencies & start
+### 2. Run Locally
 
-**Backend:**
 ```bash
+# Terminal 1 — Backend
 cd server
 npm install
 npm run dev
-```
 
-**Frontend:**
-```bash
+# Terminal 2 — Frontend
 cd client
 npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`.
+Open **`http://localhost:5173`** in your browser.
 
 ### 3. Tests & Production Build
 
 ```bash
-# Server unit tests
+# Server unit tests (11/11)
 cd server
 npm test
 
-# Client production build
+# Client production bundle
 cd client
 npm run build
 ```
+
+---
+
+<div align="center">
+
+Built for **HACKCEMBER '26** · **X Builders Club, Parul University** · Powered by **Google DeepMind Gemma 4**
+
+</div>
