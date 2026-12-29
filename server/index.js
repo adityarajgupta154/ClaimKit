@@ -252,7 +252,7 @@ app.post('/api/draft-email/:caseId', express.json(), (request, response) => {
   const record = cases[request.params.caseId]
   if (!record) return response.status(404).json({ error: 'Case not found.' })
   const complaintDate = request.body?.complaintDate || record.complaintDate || null
-  const draft = draftEmail(assembleCase(record), complaintDate)
+  const draft = draftEmail(assembleCase(record), complaintDate, request.body?.issue)
   if (!draft) return response.status(422).json({ error: 'No confirmed evidence is available yet.' })
   record.emailDraft = draft.emailDraft
   response.set('Cache-Control', 'no-store').json(draft)

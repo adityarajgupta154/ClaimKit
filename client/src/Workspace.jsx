@@ -9,22 +9,17 @@ import {
   CircleCheck,
   CloudUpload,
   Download,
-  FileCheck2,
   FileText,
   Folder,
   GitBranch,
   Headset,
-  History,
-  Home,
   IndianRupee,
-  Info,
   Mail,
   MoreHorizontal,
   Package,
   RefreshCw,
   ScanText,
   ShieldCheck,
-  Sparkles,
   Tag,
   Zap,
 } from 'lucide-react'
@@ -35,17 +30,17 @@ import EmailDraft from './EmailDraft.jsx'
 import Timeline from './Timeline.jsx'
 import Deadlines from './Deadlines.jsx'
 import { SourceViewer } from './Source.jsx'
-import { BrandShield } from './Pages.jsx'
 import { apiBase } from './api.js'
 import { downloadPack } from './pack.js'
 import './styles/workspace.css'
+import './styles/motion.css'
 
 const steps = ['Create a case', 'Upload evidence', 'Read documents', 'Evidence timeline',
   'Check & verify', 'Grievance contact', 'Generate complaint', 'Download case pack']
 const createSteps = [
   { title: 'Create a case', copy: 'Tell us about the company and the issue.' },
   { Icon: CloudUpload, title: 'Upload evidence', copy: 'Add invoices, chats, screenshots and more.' },
-  { Icon: ScanText, title: 'Read documents', copy: 'Extract key facts with Gemma 4.' },
+  { Icon: ScanText, title: 'Read documents', copy: 'Check each fact against its source.' },
   { Icon: GitBranch, title: 'Evidence timeline', copy: 'Get a date-wise view of events.' },
   { Icon: CircleCheck, title: 'Check & verify', copy: 'Review facts and resolve conflicts.' },
   { Icon: Building2, title: 'Grievance contact', copy: 'Find the right contact and next steps.' },
@@ -166,7 +161,8 @@ export default function Workspace({ home, navigate }) {
   const [mode, setMode] = useState('Checking server…')
   const [exporting, setExporting] = useState(false)
   const [error, setError] = useState('')
-  const [active, setActive] = useState(1)
+  const [active, setActive] = useState(2)
+  const [savedDraft, setSavedDraft] = useState(null)
   const contact = contacts.find(entry => entry.names.includes(details?.company.toLowerCase()))
   const conflicts = data.conflicts.filter(item => !item.resolved)
   const pending = documents.some(doc => doc.status !== 'extracted')
@@ -174,17 +170,21 @@ export default function Workspace({ home, navigate }) {
   const blocked = !documents.length ? 'Upload evidence first.' : pending ? 'Finish reading or retry failed documents.'
     : data.evidence !== documents ? 'Waiting for the timeline.' : conflicts.length ? 'Resolve the conflicts in the timeline first.'
     : uncertain ? 'Review the uncertain values in step 3 first.' : ''
-  const ready = !blocked && draft?.documents === documents && draft.decisionVersion === decisionVersion &&
+  const ready = !blocked && draft?.documents === documents && draft.decisionVersion === decisionVersion && draft.issue === details?.issue && draft.complaintDate === complaintDate &&
     draft.subject.trim() && draft.emailDraft.trim()
 
   useEffect(() => {
     fetch(apiBase + '/api/health').then(r => r.json()).then(info => setMode(info.mode))
       .catch(() => setMode('Server unavailable'))
     function track() {
-      const sections = [...document.querySelectorAll('.workspace section[id]')]
-      const current = sections.filter(el => el.getBoundingClientRect().top <= 100).pop()
+      const sections = [...document.querySelectorAll('.cc-flow-wrap section[id]')]
+      if (!sections.length || !sections[0].getClientRects().length) return
+      const current = sections.filter(el => el.getBoundingClientRect().top <= 132).pop()
       const end = window.scrollY > 0 && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2
-      setActive(end ? 8 : Number(current?.id.slice(5) || 1))
+      const step = Number(current?.id.slice(5) || 2)
+      const sharedRow = step === 5 && document.getElementById('step-4')?.offsetTop === current.offsetTop
+      const preferred = document.activeElement?.id === 'step-5' ? 5 : 4
+      setActive(end ? 8 : sharedRow ? preferred : step)
     }
     window.addEventListener('scroll', track)
     return () => window.removeEventListener('scroll', track)
@@ -200,24 +200,42 @@ export default function Workspace({ home, navigate }) {
     }).catch(() => {})
   }, [complaintDate, causeOfActionDate, documents.length])
 
+  useEffect(() => {
+    if (!details) return
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) if (entry.isIntersecting) {
+        entry.target.classList.add('entered')
+        observer.unobserve(entry.target)
+      }
+    })
+    document.querySelectorAll('.cc-dash-card').forEach(section => observer.observe(section))
+    return () => observer.disconnect()
+  }, [details])
+
   function jump(n) {
-    document.getElementById('step-' + n)?.scrollIntoView({
+    const target = document.getElementById('step-' + n)
+    target?.scrollIntoView({
       behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
     })
+    target?.setAttribute('tabindex', '-1')
+    target?.focus({ preventScroll: true })
     setActive(n)
   }
   function create(event) {
     event.preventDefault()
     const trimmed = company.trim()
     if (!trimmed || !issue) return
+    if (draft && draft.company !== trimmed) setDraft(null)
     setDetails({ company: trimmed, issue })
-    requestAnimationFrame(() => jump(2))
+    setActive(2)
+    window.scrollTo(0, 0)
   }
   async function download() {
     setExporting(true)
     setError('')
     try {
       await downloadPack(draft, documents, data.timeline, details.company, details.issue, recipient)
+      setSavedDraft(draft)
     } catch {
       setError('Could not build the PDF. Check that each evidence image opens and try again.')
     } finally {
@@ -242,38 +260,13 @@ export default function Workspace({ home, navigate }) {
             <span className="cc-divider" aria-hidden="true">|</span>
             <button type="button" className="cc-top-link" onClick={() => goTo('privacy')}>Privacy</button>
             <button type="button" className="cc-top-cta" onClick={() => companyRef.current?.focus()}>
-              <span>Open the tool</span>
+              <span>Case details</span>
               <ArrowRight size={15} aria-hidden="true" />
             </button>
           </div>
         </header>
 
         <div className="cc-shell">
-          <aside className="cc-sidebar">
-            <nav className="cc-side-nav" aria-label="Primary">
-              <button type="button" className="cc-side-item active" onClick={home}>
-                <Home size={17} aria-hidden="true" />
-                <span>Home</span>
-              </button>
-              <button type="button" className="cc-side-item" onClick={() => companyRef.current?.focus()}>
-                <History size={17} aria-hidden="true" />
-                <span>Case History</span>
-              </button>
-              <button type="button" className="cc-side-item" onClick={() => companyRef.current?.focus()}>
-                <FileText size={17} aria-hidden="true" />
-                <span>Templates</span>
-              </button>
-              <button type="button" className="cc-side-item" onClick={home}>
-                <Info size={17} aria-hidden="true" />
-                <span>About</span>
-              </button>
-            </nav>
-
-            <div className="cc-priority-card">
-              <BrandShield size={28} />
-              <strong>Your Evidence.<br />Our Priority.</strong>
-            </div>
-          </aside>
 
           <main className="cc-main">
             <div className="cc-eyebrow-wrap">
@@ -323,7 +316,7 @@ export default function Workspace({ home, navigate }) {
                       pattern=".*\S.*"
                       maxLength={100}
                       value={company}
-                      onChange={event => setCompany(event.target.value)}
+                      onChange={event => { setCompany(event.target.value); setRecipient('') }}
                       placeholder="Enter the company name (e.g. Flipkart, Amazon, Swiggy)"
                     />
                   </div>
@@ -382,7 +375,7 @@ export default function Workspace({ home, navigate }) {
 
                 <div className="cc-next-card">
                   <h3>
-                    <Sparkles size={17} className="cc-field-icon" aria-hidden="true" />
+                    <CircleCheck size={17} className="cc-field-icon" aria-hidden="true" />
                     <span>What happens next?</span>
                   </h3>
                   <ul>
@@ -412,39 +405,21 @@ export default function Workspace({ home, navigate }) {
           <button type="button" className="cc-top-link" onClick={() => goTo('terms')}>Terms</button>
           <span className="cc-divider" aria-hidden="true">|</span>
           <button type="button" className="cc-top-link" onClick={() => goTo('privacy')}>Privacy</button>
-          <button type="button" className="cc-top-cta" onClick={() => jump(2)}>
-            <span>Open the Tool</span>
+          <button type="button" className="cc-top-cta" onClick={() => jump(7)}>
+            <span>Complaint draft</span>
             <ArrowRight size={15} aria-hidden="true" />
           </button>
         </div>
       </header>
 
       <div className="cc-shell">
-        <aside className="cc-sidebar">
-          <nav className="cc-side-nav" aria-label="Primary">
-            <button type="button" className="cc-side-item" onClick={home}>
-              <Home size={17} aria-hidden="true" />
-              <span>Home</span>
-            </button>
-            <button type="button" className="cc-side-item" onClick={() => jump(2)}>
-              <History size={17} aria-hidden="true" />
-              <span>Case History</span>
-            </button>
-            <button type="button" className="cc-side-item" onClick={() => jump(7)}>
-              <FileText size={17} aria-hidden="true" />
-              <span>Templates</span>
-            </button>
-            <button type="button" className="cc-side-item" onClick={home}>
-              <Info size={17} aria-hidden="true" />
-              <span>About</span>
-            </button>
-          </nav>
-
-          <div className="cc-priority-card">
-            <BrandShield size={28} />
-            <strong>Your Evidence.<br />Our Priority.</strong>
-          </div>
-        </aside>
+        <nav className="case-rail" aria-label="Case steps">
+          <button onClick={() => { setDetails(null); window.scrollTo(0, 0) }}>
+            <span>01</span> Edit case
+          </button>
+          {steps.slice(1).map((title, i) => <button key={title} onClick={() => jump(i+2)}
+            aria-current={active === i+2 ? 'step' : undefined}><span>0{i+2}</span>{title}</button>)}
+        </nav>
 
         <div className="cc-flow-wrap">
           <section className="cc-upload-stage" id="step-2">
@@ -454,51 +429,19 @@ export default function Workspace({ home, navigate }) {
             </div>
 
             <div className="cc-upload-grid">
-              {/* Vertical 8-step stepper */}
-              <ol className="cc-stepper cc-stepper-interactive" aria-label="Case steps">
-                {createSteps.map(({ Icon, title, copy }, index) => {
-                  const num = index + 1
-                  const isDone = num === 1
-                  const isCurrent = num === 2
-                  const stepCopy = num === 1 ? 'Company and issue details are set.' : copy
-                  return (
-                    <li key={title} className={`cc-step${isDone ? ' done' : ''}${isCurrent ? ' active' : ''}`}>
-                      <span className="cc-step-dot" aria-hidden="true">
-                        {isDone && <Check size={9} strokeWidth={3.2} />}
-                      </span>
-                      <button
-                        type="button"
-                        className="cc-step-body cc-step-btn"
-                        onClick={() => (num === 1 ? setDetails(null) : jump(num))}
-                      >
-                        {num === 1 || num === 2 || num === 3 ? (
-                          <span className={`cc-step-num${isDone ? ' done' : isCurrent ? '' : ' muted'}`}>0{num}</span>
-                        ) : (
-                          <span className="cc-step-icon">
-                            {num === 4 ? <Calendar size={15} aria-hidden="true" /> : <Icon size={15} aria-hidden="true" />}
-                          </span>
-                        )}
-                        <div>
-                          <strong>{title}</strong>
-                          <small>{stepCopy}</small>
-                        </div>
-                      </button>
-                    </li>
-                  )
-                })}
-              </ol>
+
 
               {/* Center Upload Your Evidence column */}
               <div className="cc-upload-center">
                 <h1>Upload Your <span className="cc-blue">Evidence</span></h1>
                 <p className="cc-lead cc-upload-lead">
-                  Add all relevant documents, screenshots, emails and chats. Gemma 4 will read each file, extract key details and build a verified timeline for your case.
+                  {mode === 'mock' ? 'Demo mode uses saved facts for matching sample files. Upload the demo images to review their sources and timeline.' : 'Upload your invoices, payment records and chats to review the facts in your case.'}
                 </p>
 
                 <Evidence documents={documents} setDocuments={setDocuments} caseId={caseId} variant="light" onOpen={setSource} />
 
                 <div className="cc-upload-footer">
-                  <button type="button" className="cc-back-btn" onClick={() => setDetails(null)}>
+                  <button type="button" className="cc-back-btn" onClick={() => { setDetails(null); window.scrollTo(0, 0) }}>
                     <ArrowLeft size={15} aria-hidden="true" />
                     <span>Back</span>
                   </button>
@@ -513,7 +456,7 @@ export default function Workspace({ home, navigate }) {
               <aside className="cc-upload-right">
                 <div className="cc-next-card">
                   <h3>
-                    <Sparkles size={17} className="cc-field-icon" aria-hidden="true" />
+                    <CircleCheck size={17} className="cc-field-icon" aria-hidden="true" />
                     <span>What to upload?</span>
                   </h3>
                   <ul className="cc-check-green">
@@ -697,10 +640,10 @@ export default function Workspace({ home, navigate }) {
                   <Mail size={18} className="cc-field-icon" aria-hidden="true" />
                   <span>07 · GENERATE COMPLAINT</span>
                 </h2>
-                <p>Prepare a grounded complaint draft built from your confirmed evidence and resolved timeline.</p>
+                <p>Check the recipient, dates and requested resolution before you send the email.</p>
               </div>
               <EmailDraft {...{ documents, decisionVersion, draft, setDraft, recipient, setRecipient, blocked, complaintDate }}
-                caseId={caseId.current} issue={details.issue} />
+                caseId={caseId.current} issue={details.issue} company={details.company} />
             </section>
 
             {/* 08 · DOWNLOAD CASE PACK */}
@@ -714,8 +657,8 @@ export default function Workspace({ home, navigate }) {
               </div>
               <div className="cc-pack-box">
                 <div className="cc-pack-info">
-                  <span className="cc-pack-icon">
-                    <FileCheck2 size={22} aria-hidden="true" />
+                  <span className="report-model" aria-hidden="true">
+                    <i/><i/><i><FileText size={26}/><b>PDF</b></i>
                   </span>
                   <div>
                     <strong>Case pack (PDF)</strong>
@@ -731,6 +674,7 @@ export default function Workspace({ home, navigate }) {
                     <span>{exporting ? 'Preparing PDF…' : 'Download PDF'}</span>
                   </button>
                   {!ready && <small>Prepare a current complaint draft to enable download.</small>}
+                  {ready && savedDraft === draft && <small role="status">PDF prepared. Check your downloads.</small>}
                 </div>
               </div>
               {error && <p className="ev-alert cc-pack-err" role="alert">{error}</p>}

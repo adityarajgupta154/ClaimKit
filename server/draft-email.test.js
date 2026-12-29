@@ -2,6 +2,31 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { draftEmail, redact } from './lib/draft-email.js'
 
+test('refund letter uses the chosen date, preserves IDs and omits placeholders and unsupported claims', () => {
+  function file(id, values) {
+    const filename = id + '.png'
+    const facts = Object.entries(values).map(([field, value]) => ({
+      field, value, sourceDocId: id, sourceFile: filename, confidence: 'high',
+    }))
+    return { id, filename, facts, status: 'extracted' }
+  }
+  const documents = [
+    file('order', { order_id: 'OD33124567890123456', delivery_date: '2026-12-05', amount: 54990, currency: 'INR' }),
+    file('support', { delivery_date: '2026-12-08', complaint_ref: 'RF38901245' }),
+  ]
+  const conflicts = [{ field: 'delivery_date', sourceDocIdA: 'order', sourceDocIdB: 'support', resolution: '2026-12-08' }]
+  const timeline = documents.map(doc => ({
+    id: doc.id + ':delivery_date', sourceDocId: doc.id, verified: true,
+    date: doc.facts.find(f => f.field === 'delivery_date').value, label: 'Expected delivery',
+  }))
+  const { subject, emailDraft } = draftEmail({ documents, timeline, conflicts }, null, 'Refund not received')
+  assert.equal(subject, 'Refund not received | Order OD33124567890123456 | Ref RF38901245')
+  assert.match(emailDraft, /INR 54,990/)
+  assert.match(emailDraft, /08 Dec 2026 - Expected delivery \(Annexure B\)/)
+  assert.match(emailDraft, /original payment method/)
+  assert.doesNotMatch(emailDraft, /05 Dec 2026|\[|\]|payment of|reported non-delivery/)
+})
+
 test('redact masks formatted Aadhaar, cards and long bank numbers without touching dates, short IDs or preserved order IDs', () => {
   assert.equal(redact('Aadhaar 1234 5678 9012'), 'Aadhaar •••• 9012')
   assert.equal(redact('Aadhaar 1234-5678-9012'), 'Aadhaar •••• 9012')

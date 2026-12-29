@@ -101,7 +101,6 @@ body:has(.ck-home, .legal) { background: white }
   background: white;
   padding: 9px 15px 9px 9px;
   border: 1px solid #d5e1f2;
-  border-bottom: 4px solid #d5e1f2;
   border-radius: 12px;
   transform: translateZ(var(--depth)) rotate(var(--angle));
   transition: transform .28s ease;

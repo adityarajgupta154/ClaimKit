@@ -1,0 +1,16 @@
+name = "claimkit-api"
+main = "index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+CLAIMKIT_MODE = "live"
+GEMMA_MODEL = "gemma-4-26b-a4b-it"
+ALLOWED_ORIGINS = "https://claimkit-evidence-demo.pages.dev,http://localhost:5173"
+
+[[durable_objects.bindings]]
+name = "CASE_STORE"
+class_name = "CaseSession"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["CaseSession"]

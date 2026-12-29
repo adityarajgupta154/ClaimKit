@@ -9,7 +9,7 @@ const examples = [
 ]
 const steps = [
   ['Upload your evidence', 'Add invoices, screenshots and chats as PNG, JPEG or WebP images.', 'Evidence', [['Invoice', 'invoice.png'], ['Payment', 'payment.png'], ['Order', 'order_email.png'], ['Support chat', 'support_chat.png']]],
-  ['Check the extracted facts', 'In live mode, Gemma 4 reads each image. Open the source beside a value to check it yourself.', 'Extracted facts', [['Order number', 'ORD-48217'], ['Amount', '₹25,000'], ['Payment date', '1 Dec 2026']]],
+  ['Check the extracted facts', 'Open the filename beside each value to compare it with the invoice or screenshot.', 'Extracted facts', [['Order number', 'ORD-48217'], ['Amount', '₹25,000'], ['Payment date', '1 Dec 2026']]],
   ['Resolve conflicting dates', 'Two delivery dates? Compare the original files and confirm which date belongs in your complaint.', 'Delivery date conflict', [['order_email.png', '5 Dec 2026'], ['support_chat.png', '8 Dec 2026']]],
   ['Organise your timeline', 'Review the sequence of events and see which types of evidence are missing.', 'Case timeline', [['1 Dec', 'Order placed'], ['1 Dec', 'Payment successful'], ['5 Dec', 'Expected delivery']]],
   ['Review your complaint', 'Edit the draft, check the recipient and download a PDF with the evidence index and your original images. You decide when to send it.', 'Complaint draft', [['Subject', 'Order ORD-48217'], ['Message', 'I paid ₹25,000 on 1 December. Please confirm the delivery status of my order.']]],
@@ -20,10 +20,6 @@ const questions = [
   ['Can I correct a mistake?', 'Open the linked source to check each value. ClaimKit asks you to confirm uncertain facts and choose between conflicting values. You can edit the draft before sending.'],
   ['Does ClaimKit file my complaint?', 'No. You review the draft and send or file it yourself. ClaimKit does not give legal advice or predict the outcome.'],
 ]
-
-export function BrandShield({ size }) {
-  return <span className="logo-symbol" style={{ width: size, height: size }} aria-hidden="true"><img src="/claimkit.png" alt="" /></span>
-}
 
 function FolderScene() {
   const [selection, select] = useState(0)
@@ -128,7 +124,7 @@ export function Landing({ navigate, started }) {
           <h2>About ClaimKit</h2>
           <div>
             <p>When a delivery date changes in a chat or a refund stalls, keeping track of what happened can take hours. ClaimKit brings your records together so you can check the details and explain the issue in your own words.</p>
-            <p>Built for HACKCEMBER ’26 by participants at X Builders Club, Parul University. Live document reading uses Google DeepMind’s Gemma 4.</p>
+            <p>Built for HACKCEMBER ’26 at Parul University. The demo uses sample records. You choose what goes into the final complaint.</p>
             <button className="action" onClick={open}>{started ? 'Resume case' : 'Start a case'} <ArrowRight size={18}/></button>
           </div>
         </div>

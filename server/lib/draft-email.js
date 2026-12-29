@@ -57,7 +57,7 @@ function cite(refs) {
   return unique.length ? ` (${unique.join(', ')})` : ''
 }
 
-export function draftEmail({ documents, conflicts = [], timeline = [] }, complaintDate = null) {
+export function draftEmail({ documents, conflicts = [], timeline = [] }, complaintDate = null, issue = '') {
   const annexures = []
   const byField = new Map()
   const docRefs = new Map()
@@ -75,7 +75,7 @@ export function draftEmail({ documents, conflicts = [], timeline = [] }, complai
   for (const [index, doc] of documents.entries()) {
     const reference = annexure(index)
     docRefs.set(doc.id, reference)
-    const kind = doc.docType ? ` (${doc.docType.replaceAll('_', ' ')})` : ''
+    const kind = doc.docType && doc.docType !== 'other' ? ` (${doc.docType.replaceAll('_', ' ')})` : ''
     annexures.push(`${reference} — ${doc.filename}${kind}`)
     if (doc.status !== 'extracted') continue
 
@@ -105,83 +105,76 @@ export function draftEmail({ documents, conflicts = [], timeline = [] }, complai
   const complaintRef = byField.get('complaint_ref')
 
   const moneyText = amount ? formatMoney(amount.value, currency?.value || '') : null
-  const amountRefs = amount ? [...amount.refs, ...(currency?.refs || [])] : []
-  const openingRefs = [
-    ...(order?.refs || []),
-    ...(product?.refs || []),
-    ...(amountRefs || []),
-    ...(paymentDate?.refs || []),
+  const request = {
+    'Refund not received': [
+      'I have not received my refund.',
+      'Please check the refund status and return the outstanding amount to my original payment method. If you have already issued the refund, please send the amount, processing date and bank reference number so I can trace the credit. Otherwise, please confirm when I can expect it.',
+    ],
+    'Product not delivered': [
+      'I have not received my order.',
+      'Please check the shipment and confirm a delivery date and tracking number. If delivery is no longer possible, please arrange a refund to my original payment method and confirm when it will be credited.',
+    ],
+    'Wrong or damaged item': [
+      'I received an item that was incorrect or damaged.',
+      'Please arrange collection and a replacement at no additional cost. If a replacement is unavailable, please explain how to obtain a refund and confirm the expected processing date.',
+    ],
+    'No response from support': [
+      'I have not received a response from customer support.',
+      'Please review my earlier correspondence, assign someone to handle the complaint and send a written update with the next steps and expected resolution date.',
+    ],
+    'Return not processed': [
+      'My return is still pending.',
+      'Please check the return status and confirm whether collection or inspection is outstanding. Please send the next steps, any documents you need and an expected completion date.',
+    ],
+  }
+  const known = Object.hasOwn(request, issue)
+  const [problem, remedy] = known ? request[issue] : [
+    'Please review my complaint about this purchase.',
+    'Please investigate the transaction and respond with your findings, the action you propose and the expected resolution date.',
   ]
+  const subjectRaw = [known ? issue : 'Purchase complaint', order && 'Order ' + order.value,
+    complaintRef && 'Ref ' + complaintRef.value].filter(Boolean).join(' | ')
 
-  const subjectParts = ['Formal Consumer Grievance']
-  if (order) subjectParts.push(`Order ${order.value}`)
-  if (moneyText) subjectParts.push(moneyText)
-  const subjectRaw = subjectParts.join(' — ')
+  const purchase = [
+    product ? 'Item: ' + product.value : '',
+    company ? 'Company: ' + company.value : '',
+    order ? 'Order: ' + order.value : '',
+    moneyText ? 'Order amount: ' + moneyText : '',
+    complaintRef ? 'Reference: ' + complaintRef.value + cite(complaintRef.refs) : '',
+  ].filter(Boolean)
+  if (!purchase.length && !orderDate && !paymentDate && !deliveryDate && !nonDeliveryDate) return null
 
-  const opening = [
-    'I am writing to formally lodge a consumer grievance',
-    product ? `regarding my purchase of ${product.value}` : 'regarding my online purchase',
-    order ? `(Order No. ${order.value})` : '',
-    company ? `with ${company.value}` : '',
-    moneyText ? `for an amount of ${moneyText}` : '',
-  ].filter(Boolean).join(' ') + `${cite(openingRefs)}. Despite payment and supporting records, the matter remains unresolved as detailed in the enclosed evidence.`
-
-  const factLines = []
-  if (company) factLines.push(`- Company / Platform: ${company.value}${cite(company.refs)}`)
-  if (order) factLines.push(`- Order Number: ${order.value}${cite(order.refs)}`)
-  if (product) factLines.push(`- Product: ${product.value}${cite(product.refs)}`)
-  if (moneyText) factLines.push(`- Amount Paid: ${moneyText}${cite(amountRefs)}`)
-  if (orderDate) factLines.push(`- Order Date: ${formatDate(orderDate.value)}${cite(orderDate.refs)}`)
-  if (paymentDate) factLines.push(`- Payment Date: ${formatDate(paymentDate.value)}${cite(paymentDate.refs)}`)
-  if (deliveryDate) factLines.push(`- Expected Delivery Date: ${formatDate(deliveryDate.value)}${cite(deliveryDate.refs)}`)
-  if (nonDeliveryDate) factLines.push(`- Reported Undelivered On: ${formatDate(nonDeliveryDate.value)}${cite(nonDeliveryDate.refs)}`)
-  if (complaintRef) factLines.push(`- Prior Complaint / Ticket Ref: ${complaintRef.value}${cite(complaintRef.refs)}`)
-
-  const chronologyLines = []
+  const history = []
   for (const event of timeline) {
-    if (!event.verified || !event.date || !event.sourceDocId) continue
     const ref = docRefs.get(event.sourceDocId)
-    if (!ref) continue
-    chronologyLines.push(`- ${formatDate(event.date)}: ${event.label} (${ref})`)
+    if (!ref || !event.verified || !event.date) continue
+    const fact = byField.get(event.id.slice(event.sourceDocId.length + 1))
+    if (fact?.value !== event.date || !fact.refs.includes(ref)) continue
+    history.push(formatDate(event.date) + ' - ' + event.label + ' (' + ref + ')')
   }
 
-  const validDate = typeof complaintDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(complaintDate)
-  const ackClause = validDate
-    ? `within 48 hours of receipt (by ${formatDate(addDays(complaintDate, 2))})`
-    : 'within 48 hours of receipt'
-  const redressClause = validDate
-    ? `within one month from the date of receipt (by ${formatDate(addMonths(complaintDate, 1))})`
-    : 'within one month from the date of receipt'
-
-  // Statutory references strictly hard-coded from PRD.md §11 (Invariant R2).
-  const statutoryBlock = [
-    '3. Statutory Grievance Redressal Obligations',
-    'Under the Consumer Protection (E-Commerce) Rules, Rule 4(5), the Grievance Officer is required to:',
-    `- Acknowledge receipt of this consumer complaint ${ackClause} (and, under the Consumer Protection (E-Commerce) (Amendment) Rules, 2026, G.S.R. 789(E) dated 9 September 2026, coming into force on 1 January 2027, provide a copy of the complaint as recorded upon acknowledgement); and`,
-    `- Redress this complaint ${redressClause}.`,
-    '',
-    'If this grievance is not satisfactorily resolved within the prescribed period, I reserve the right to place this documented record before the National Consumer Helpline (NCH, outer response window of up to 30 days) and, if necessary, pursue formal redressal under the Consumer Protection Act, 2019 (limitation period of two years from the cause of action). This letter presents factual records supported by enclosed evidence and does not constitute legal advice.',
+  const validDate = typeof complaintDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(complaintDate) &&
+    Number.isFinite(Date.parse(complaintDate))
+  // Keep the original PRD references grouped with the optional response dates.
+  const responseDates = validDate && [
+    'Response dates',
+    'If my complaint was received on ' + formatDate(complaintDate) + ', please confirm acknowledgement by ' +
+      formatDate(addDays(complaintDate, 2)) + ' and resolution by ' + formatDate(addMonths(complaintDate, 1)) + '.',
+    'References: Consumer Protection Act, 2019 and Consumer Protection (E-Commerce) Rules, Rule 4(5). Amendment: G.S.R. 789(E), effective 1 January 2027.',
   ].join('\n')
-
-  const remedyText = moneyText
-    ? `full refund of ${moneyText} to the original payment method / confirmed delivery of the product`
-    : 'a full refund to the original payment method / confirmed delivery of the product'
-
   const sections = [
     'Dear Grievance Officer,',
-    opening,
-    '1. Summary of Transaction & Confirmed Facts\n' + factLines.join('\n'),
-  ]
-  if (chronologyLines.length) {
-    sections.push('2. Chronology of Events\n' + chronologyLines.join('\n'))
-  }
-  sections.push(
-    chronologyLines.length ? statutoryBlock : statutoryBlock.replace('3. ', '2. '),
-    `${chronologyLines.length ? '4' : '3'}. Relief Requested\nWithout prejudice to my statutory rights, I respectfully request:\n(a) [Confirm requested remedy — e.g., ${remedyText}];\n(b) Written acknowledgement quoting a complaint reference number and a recorded copy of this complaint; and\n(c) Written confirmation of the action taken and expected resolution date.`,
-    `${chronologyLines.length ? '5' : '4'}. Index of Enclosed Annexures\n${annexures.join('\n')}`,
-    'Kindly treat this correspondence as a formal record of my grievance and reply to this email with your acknowledgement.',
-    'Yours faithfully,\n[Your full name]\n[Phone number]\n[Email address]\n[Date]',
-  )
+    [problem, product && 'The purchase was for ' + product.value + (company ? ' from ' + company.value : '') + '.',
+      paymentDate && moneyText && 'My records show a payment of ' + moneyText + ' on ' + formatDate(paymentDate.value) + '.',
+      nonDeliveryDate && 'I reported non-delivery on ' + formatDate(nonDeliveryDate.value) + '.'].filter(Boolean).join(' '),
+    purchase.length && 'Transaction details\n' + purchase.join('\n'),
+    history.length && 'Timeline\n' + history.join('\n'),
+    'Requested resolution\n' + remedy,
+    'Please acknowledge this complaint, quote the complaint reference in your reply and let me know if you need any further records.',
+    responseDates,
+    'Supporting records\n' + annexures.join('\n'),
+    'Thank you for looking into this matter.',
+  ].filter(Boolean)
 
   const preserve = order ? [String(order.value)] : []
   return {

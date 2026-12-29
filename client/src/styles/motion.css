@@ -1,0 +1,137 @@
+/* The overlay is decorative and never captures clicks or focus. */
+.entry-cutout { display: none }
+@keyframes curtain {
+  0%, 48% { clip-path: inset(0); visibility: visible }
+  99% { visibility: visible }
+  100% { clip-path: inset(0 0 100% 0); visibility: hidden }
+}
+@keyframes cut-logo {
+  0% { clip-path: inset(0 100% 0 0); transform: translateY(12px) }
+  36% { clip-path: inset(0 68% 0 0) }
+  80%, 100% { clip-path: inset(0); transform: translateY(0) }
+}
+@keyframes stencil {
+  0%, 42% { opacity: 1 }
+  78%, 100% { opacity: 0 }
+}
+@keyframes slide-in {
+  from { opacity: 0; translate: 24px 0 }
+  to { opacity: 1; translate: 0 0 }
+}
+@keyframes sheet-up {
+  from { opacity: .72; translate: 0 12px }
+  to { opacity: 1; translate: 0 0 }
+}
+@keyframes open-folder {
+  from { transform: rotateX(2deg) translateZ(2px) }
+  to { transform: rotateX(-18deg) translateZ(12px) }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .entry-cutout {
+    position: fixed; inset: 0; z-index: 20; display: grid; place-items: center;
+    background: #f5f9ff; pointer-events: none;
+    animation: curtain 1.35s cubic-bezier(.7,0,.2,1) forwards;
+  }
+  .entry-cutout img { width: min(72vw, 420px); animation: cut-logo .84s cubic-bezier(.24,.75,.25,1) both }
+  @supports (mask-composite: exclude) {
+    .entry-cutout::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: #114fe4;
+      mask-image: url('/claimkit.png'), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1' height='1'%3E%3Crect width='1' height='1'/%3E%3C/svg%3E");
+      mask-size: min(72vw, 420px) auto, 100% 100%;
+      mask-position: center;
+      mask-repeat: no-repeat;
+      mask-composite: exclude;
+      animation: stencil 1s ease-out both;
+    }
+    .entry-cutout img { animation: stencil .92s ease-in reverse both }
+  }
+  #root:focus-within .entry-cutout, #root:not(:has(.ck-home)) .entry-cutout { visibility: hidden; animation: none }
+  .entry-cutout + .ck-home .folder-art { animation-delay: .78s }
+  .entry-cutout + .ck-home .proof { animation-delay: 1.05s }
+  .entry-cutout + .ck-home .proof-1 { animation-delay: 1.13s }
+  .entry-cutout + .ck-home .proof-2 { animation-delay: 1.21s }
+  .workspace-page:not([hidden]), #root .legal, .cc-upload-stage, .ck-create main.cc-main {
+    animation: slide-in .36s cubic-bezier(.18,.78,.26,1);
+  }
+  .cc-dash-card.entered, .email-panel form, .ev-file-row, .cc-pack-cta [role=status] { animation: sheet-up .36s ease-out }
+  .cc-art .cc-folder-front { animation: open-folder .8s ease-out both }
+  .cc-art .cc-doc, .report-model i, .ck-create button, .ev-dropzone .ev-cloud {
+    transition: translate .3s ease, rotate .3s ease, background-color .2s, border-color .2s;
+  }
+  .cc-art:hover .cc-doc-invoice { translate: -9px -16px 4px; rotate: -6deg }
+  .cc-art:hover .cc-doc-upi { translate: 10px -12px 6px; rotate: 8deg }
+  .ev-dropzone:hover .ev-cloud { translate: 0 -5px }
+  .ck-create :is(.cc-submit,.cc-continue-btn,.cc-top-cta):hover:enabled { translate: 0 -2px }
+  .cc-pack-box:hover .report-model i:first-child { translate: -12px -3px; rotate: -14deg }
+  .cc-pack-box:hover .report-model i:last-child { translate: 8px 0 9px; rotate: 9deg }
+}
+.ck-create { overflow-x: clip }
+.cc-dash .cc-cov-boxes { grid-template-columns: minmax(0,1fr) }
+.cc-dash .cc-cov-box li { flex-wrap: wrap }
+.cc-dash .cc-cov-bar span[data-present=true] { background: #16a36e }
+.cc-art { perspective: 580px; transform-style: preserve-3d }
+.cc-art .cc-folder-front { background: #1d5cd6; transform-origin: bottom }
+.cc-art .cc-folder-back { transform: translateZ(-16px) }
+.report-model { position: relative; flex: 0 0 76px; height: 86px; perspective: 460px; transform-style: preserve-3d }
+.report-model i {
+  display: grid; align-content: center; justify-items: center; gap: 3px;
+  position: absolute; inset: 9px 12px; border-radius: 6px; background: #ffbd25;
+  border: 1px solid #dce5f2; transform: rotateY(-16deg) rotateZ(-9deg);
+}
+.report-model i:nth-child(2) { background: white; transform: translateZ(6px) rotateY(-16deg) }
+.report-model i:last-child { color: white; background: #1d5cd6; transform: translateZ(12px) rotateY(-16deg) rotateZ(6deg); font: var(--t-micro) var(--font-data) }
+.ck-create .cc-top-cta span { color: white; font: 600 13px var(--font-ui) }
+.ck-create .cc-shell { max-width: 1480px; width: 100%; margin-inline: auto }
+.ck-create main.cc-main, .ck-create section.cc-upload-stage { background: #f8fbff }
+.ck-create .cc-upload-grid { grid-template-columns: minmax(0, 1fr) 286px }
+.ck-create .cc-upload-right { grid-column: auto; display: flex; flex-direction: column }
+.case-rail {
+  flex: 0 0 225px; position: sticky; top: 0; height: 100vh;
+  padding: 24px 12px; background: #f4f8fe; border-right: 1px solid #dce6f4;
+  overflow-y: auto;
+}
+.case-rail button {
+  cursor: pointer; display: flex; align-items: center; gap: 10px; width: 100%;
+  color: #334460; background: none; border: none; padding: 14px 10px;
+  text-align: left; font: 500 14px/1.4 var(--font-ui); border-radius: 8px;
+}
+.case-rail span { color: #526d96; font: var(--t-small) var(--font-data) }
+.case-rail button:hover { background: #eaf2ff }
+.case-rail button[aria-current], .case-rail button[aria-current] span { background: #dfecff; color: #114fce; font-weight: 600 }
+.ck-create .cc-dash-card, .ck-create .cc-form-card, .ck-create .cc-next-card, .ck-create .cc-pack-box,
+.ck-create .cc-doc, .ck-create .cc-folder-front, .ck-create .cc-continue-btn, .ck-create .cc-submit, .ck-create .cc-top-cta {
+  box-shadow: none; border-radius: 10px;
+}
+.ck-create .cc-pack-info, .ck-create .cc-pack-info > div, .ck-create .cc-dash-title, .ck-create .cc-summary, .ck-create .cc-contact-grid > * {
+  min-width: 0; overflow-wrap: anywhere;
+}
+.ck-create .cc-email-card .email-panel textarea { padding: 20px; font: 400 15px/1.65 var(--font-ui); white-space: pre-wrap; }
+.cc-flow-wrap section[tabindex="-1"]:focus { outline: none; border-color: #94b4ee }
+.cc-email-card .email-panel > .neutral-button { box-shadow: none }
+.cc-email-card .sender { display: grid; max-width: 400px; gap: 5px; margin: 14px 0 }
+.cc-email-card .draft-actions { flex-wrap: wrap }
+.cc-email-card .email-panel form, .cc-email-card .email-panel label { min-width: 0 }
+.cc-email-card .email-panel input { min-width: 0 }
+@media (max-width: 1100px) {
+  .case-rail { flex-basis: 188px; padding-inline: 6px }
+  .case-rail button { font-size: 13px }
+  .ck-create .cc-upload-grid { grid-template-columns: minmax(0, 1fr) }
+  .ck-create .cc-upload-right { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)) }
+}
+@media (max-width: 820px) {
+  .case-rail { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); z-index: 3; padding: 5px; height: auto; flex: none; border-bottom: 1px solid #dce6f4 }
+  .case-rail button { padding: 5px 2px; font-size: 11px; justify-content: center; text-align: center }
+  .case-rail span { display: none }
+  .ck-create .cc-flow-wrap section[id] { scroll-margin-top: 105px }
+  .ck-create .cc-upload-right { display: flex }
+  .ck-create .cc-flow-wrap, .ck-create .cc-main, .ck-create .cc-dash { width: 100%; min-width: 0 }
+  .ck-create .cc-upload-footer, .ck-create .cc-dash-title, .ck-create .cc-pack-info { flex-wrap: wrap }
+  .ck-create .cc-form-card, .ck-create .cc-dash-card, .ck-create .cc-next-card { padding: 16px }
+  .ck-create .cc-grid, .ck-create .cc-upload-grid { grid-template-columns: minmax(0, 1fr) }
+  .ck-create .cc-email-card .email-panel textarea { padding: 12px }
+  .ck-create .cc-contact-details code { overflow-wrap: anywhere }
+}
+
