@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react'
-import { ArrowDown, ArrowRight, ArrowUpRight, Check, ChevronDown, FileText, Image, IndianRupee, MessageSquareText, Plus, ShieldCheck, X } from 'lucide-react'
+import { ArrowDown, ArrowRight, ArrowUpRight, ChevronDown, FileText, Image, IndianRupee, MessageSquareText, Plus, ShieldCheck, X } from 'lucide-react'
 import './styles/pages.css'
 
 const examples = [
@@ -93,7 +93,6 @@ export function Landing({ navigate, started }) {
       <section className="hero-band">
         <div className="page-width intro">
           <div className="pitch">
-            <div className="category"><span/> Consumer complaint assistant</div>
             <h1>Your evidence.<br/><em>One clear case.</em></h1>
             <p>Turn invoices, screenshots and chats into a timeline and a complaint you can review, with every fact linked to its source.</p>
             <div className="hero-actions">
