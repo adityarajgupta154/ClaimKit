@@ -201,7 +201,9 @@ export default function Workspace({ home, navigate }) {
   }, [complaintDate, causeOfActionDate, documents.length])
 
   function jump(n) {
-    document.getElementById('step-' + n)?.scrollIntoView()
+    document.getElementById('step-' + n)?.scrollIntoView({
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    })
     setActive(n)
   }
   function create(event) {
@@ -233,8 +235,7 @@ export default function Workspace({ home, navigate }) {
       <div className="ck-create">
         <header className="cc-topbar">
           <button type="button" className="cc-brand" onClick={home}>
-            <BrandShield size={28} />
-            <span>ClaimKit</span>
+            <img src="/claimkit.png" alt="ClaimKit" />
           </button>
           <div className="cc-top-right">
             <button type="button" className="cc-top-link" onClick={() => goTo('terms')}>Terms</button>
@@ -405,8 +406,7 @@ export default function Workspace({ home, navigate }) {
     <div className="ck-create ck-upload-view">
       <header className="cc-topbar">
         <button type="button" className="cc-brand" onClick={home}>
-          <BrandShield size={28} />
-          <span>ClaimKit</span>
+          <img src="/claimkit.png" alt="ClaimKit" />
         </button>
         <div className="cc-top-right">
           <button type="button" className="cc-top-link" onClick={() => goTo('terms')}>Terms</button>

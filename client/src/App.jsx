@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import Workspace from './Workspace.jsx'
-import { Landing, Legal } from './Pages.jsx'
+import { Landing } from './Pages.jsx'
+import { Legal } from './Legal.jsx'
 
 export default function App() {
   const [view, setView] = useState('landing')
@@ -11,7 +12,7 @@ export default function App() {
     window.scrollTo(0, 0)
   }
   return <>
-    {view === 'landing' && <Landing navigate={navigate} />}
+    {view === 'landing' && <Landing navigate={navigate} started={started} />}
     {started && <div hidden={view !== 'app'}><Workspace home={() => navigate('landing')} navigate={navigate} /></div>}
     {(view === 'terms' || view === 'privacy') && <Legal view={view} navigate={navigate} />}
   </>

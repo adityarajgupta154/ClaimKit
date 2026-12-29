@@ -1,3 +1,5 @@
+import React from 'react'
+
 const terms = [
   ['What ClaimKit is', 'ClaimKit organises your evidence and prepares correspondence. You can review dates, compare sources and download your case pack.'],
   ['What it is not', 'ClaimKit is not a law firm and does not give legal advice or replace a lawyer. Using it creates no lawyer-client relationship.'],
