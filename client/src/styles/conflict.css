@@ -1,0 +1,115 @@
+.timeline .conflict-row {
+  display: block;
+}
+
+.timeline .conflict-row::before {
+  content: "!";
+  display: grid;
+  place-content: center;
+  left: var(--sp-1);
+  width: 9px;
+  height: 9px;
+  color: var(--text-inverse);
+  background: var(--warn);
+  font: var(--t-micro) var(--font-data);
+}
+
+.conflict-details {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+
+.conflict-details > div {
+  overflow: hidden;
+}
+
+.conflict-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: var(--sp-2) var(--sp-5);
+  max-width: calc((100% - var(--sp-6)) / 2);
+  padding: var(--sp-4);
+  background: var(--warn-dim);
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  border-radius: var(--r-card);
+}
+
+.conflict-card h3,
+.conflict-card p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.conflict-card h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--warn);
+  font: var(--t-micro) var(--font-data);
+  margin-bottom: var(--sp-1);
+}
+
+.conflict-choice {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+.conflict-choice > span {
+  font: var(--t-sub) var(--font-data);
+  overflow-wrap: anywhere;
+}
+
+.conflict-choice .source-badge {
+  justify-self: start;
+}
+
+.conflict-card p {
+  margin-top: var(--sp-1);
+  color: var(--text-muted);
+  font: var(--t-small) var(--font-ui);
+}
+
+.resolution {
+  font: var(--t-body) var(--font-data);
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.conflict-row[data-resolved="true"]::before {
+  display: none;
+}
+
+.conflict-row[data-resolved="true"] .conflict-details {
+  grid-template-rows: 0fr;
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .conflict-details {
+    transition: grid-template-rows 200ms ease-out, visibility 200ms;
+  }
+}
+
+@media (max-width: 999px) {
+  .conflict-card {
+    max-width: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .conflict-card {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--sp-2);
+  }
+
+  .conflict-choice {
+    row-gap: var(--sp-1);
+  }
+
+  .conflict-choice .source-badge {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}

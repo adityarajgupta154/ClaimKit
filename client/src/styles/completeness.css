@@ -1,0 +1,31 @@
+.completeness {
+  margin-block-start: var(--sp-3);
+}
+
+.type-count {
+  color: var(--text-primary);
+  font: var(--t-body) var(--font-ui);
+}
+
+.type-strip {
+  display: flex;
+  gap: var(--sp-1);
+  margin-block: var(--sp-2) var(--sp-3);
+}
+
+.type-strip span {
+  flex: 1;
+  height: 4px;
+  background: var(--border);
+}
+
+.type-strip [data-present="true"] {
+  background: var(--accent);
+  opacity: 0.6;
+}
+
+.completeness p {
+  margin: var(--sp-1) 0 0;
+  color: var(--text-secondary);
+  font: var(--t-small) var(--font-ui);
+}
